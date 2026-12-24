@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OS Device</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#04120a,#071a10 55%,#030806);color:#e8fff2;font-family:-apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+h1{font-size:28px;letter-spacing:.5px;margin:14px 0 4px}.sub{color:#9fd8b4;margin:0 0 12px}
+#gate{position:fixed;inset:0;background:linear-gradient(160deg,#04120a,#071a10 55%,#030806);z-index:10;padding:24px;display:flex;flex-direction:column;justify-content:center}
+button{background:linear-gradient(180deg,#17452e,#0f2f1e);box-shadow:0 2px 10px rgba(0,0,0,.45);color:#e8fff2;border:1px solid #2e7d4f;border-radius:12px;padding:13px;font-size:16px;width:100%;margin:5px 0}
+button:active{background:#1d5c3a}.accept{background:#0a7a3d;font-size:18px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{margin:0}
+#screen{background:#000;border:1px solid #2e7d4f;border-radius:10px;min-height:300px;overflow:hidden;margin:10px 0}
+#screen canvas{max-width:100%}
+#status{color:#9fd8b4;min-height:22px;word-break:break-word}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #2e7d4f;background:#0b1710;color:#e8fff2;font-size:16px;margin:5px 0}
+#info{white-space:pre-wrap;background:#0b1710;border-radius:10px;padding:10px;font-size:13px;display:none}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.keys button{padding:10px 2px;font-size:14px}
+</style></head><body>
+<div id="gate">
+<h1>OS Device</h1>
+<p>Accept required to enter. No accept = no entry.</p>
+<p>Accepting reads device info this app/browser allows and shows it on this screen only. Nothing is sent or stored.</p>
+<button class="accept" id="acceptBtn">✓ Accept — read my device</button>
+<button id="declineBtn">Decline</button>
+<p id="gateMsg"></p>
+</div>
+
+<h1>OS Device</h1>
+<p class="sub">Press an OS. It downloads/installs, then boots here.</p>
+<div class="grid">
+<button data-os="freedos">1. FreeDOS</button>
+<button data-os="kolibri">2. KolibriOS</button>
+<button data-os="buildroot">3. Buildroot Linux</button>
+<button data-os="linux4">4. Linux (CD)</button>
+<button data-os="openbsd">5. OpenBSD floppy</button>
+<button id="powerBtn">Power off</button>
+</div>
+<div id="screen"></div>
+<div class="keys">
+<button data-key="Escape">Esc</button><button data-key="Tab">Tab</button><button data-key="Enter">Enter</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button>
+</div>
+<p id="status">Pick an OS above, or install your own file below.</p>
+
+<h2>Install your OS file</h2>
+<select id="drive">
+<option value="auto">Drive: auto (.iso=CD, small .img=floppy, big .img=hard disk, .bin=Linux kernel)</option>
+<option value="cdrom">CD-ROM</option><option value="fda">Floppy</option>
+<option value="hda">Hard disk</option><option value="bzimage">Linux kernel (bzImage)</option>
+</select>
+<button id="pickBtn">📁 Pick OS file (.iso / .img / .bin)</button>
+<input id="dlUrl" placeholder="Paste OS file download link https://...">
+<button id="dlBtn">⬇ Download + install + boot</button>
+<button id="infoBtn">Show device info</button>
+<div id="info"></div>
+<p class="sub">Plain limit: small PC systems boot here. Big modern Windows, Android and phone OS files will not boot in this emulator.</p>
+
+<script src="libv86.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let emulator=null, importParts=[], importName='', importDrive='auto';
+const OSES={
+ freedos:{name:'FreeDOS',url:'https://i.copy.sh/freedos722.img',drive:'fda'},
+ kolibri:{name:'KolibriOS',url:'https://i.copy.sh/kolibri.img',drive:'fda'},
+ buildroot:{name:'Buildroot Linux',url:'https://i.copy.sh/buildroot-bzimage68.bin',drive:'bzimage'},
+ linux4:{name:'Linux CD',url:'https://i.copy.sh/linux4.iso',drive:'cdrom'},
+ openbsd:{name:'OpenBSD floppy',url:'https://i.copy.sh/openbsd-floppy.img',drive:'fda'}
+};
+function setStatus(s){$('status').textContent=s}
+function deviceInfo(){
+ const n=navigator;
+ return ['Device: '+(n.platform||'iPhone hides this'),
+ 'System/browser: '+n.userAgent,
+ 'Screen: '+screen.width+'x'+screen.height+' @'+devicePixelRatio+'x',
+ 'Touch points: '+n.maxTouchPoints,
+ 'CPU cores: '+(n.hardwareConcurrency||'iPhone hides this'),
+ 'RAM: '+(n.deviceMemory?n.deviceMemory+' GB':'iPhone hides this'),
+ 'Language: '+n.language,'Time zone: '+Intl.DateTimeFormat().resolvedOptions().timeZone,
+ 'Online: '+n.onLine].join('\n');
+}
+$('acceptBtn').onclick=()=>{$('gate').style.display='none';$('info').textContent=deviceInfo();$('info').style.display='block';setStatus('Connected. Pick an OS to boot.');};
+$('declineBtn').onclick=()=>{$('gateMsg').textContent='You have not entered. Tap Accept, or close the app.';};
+$('infoBtn').onclick=()=>{$('info').textContent=deviceInfo();$('info').style.display='block';};
+function stopEmu(){ if(emulator){try{emulator.stop()}catch(e){} try{emulator.destroy()}catch(e){} emulator=null;} $('screen').innerHTML=''; }
+$('powerBtn').onclick=()=>{stopEmu();setStatus('Power off.');};
+function bootBuffer(name,buffer,drive){
+ stopEmu();
+ const cfg={wasm_path:'v86.wasm',memory_size:128*1024*1024,vga_memory_size:8*1024*1024,
+  screen_container:$('screen'),bios:{url:'seabios.bin'},vga_bios:{url:'vgabios.bin'},autostart:true};
+ cfg[drive]={buffer:buffer};
+ setStatus('Booting '+name+' ...');
+ try{ emulator=new V86(cfg); }catch(e){ setStatus('Boot failed: '+e.message); }
+}
+async function bootRemote(key){
+ const os=OSES[key]; setStatus('Downloading/installing '+os.name+' ...');
+ try{
+  const r=await fetch(os.url); if(!r.ok) throw new Error('HTTP '+r.status);
+  const buf=await r.arrayBuffer();
+  bootBuffer(os.name,buf,os.drive);
+ }catch(e){ setStatus('Download failed for '+os.name+': '+e.message+' — check internet, try again.'); }
+}
+document.querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>bootRemote(b.dataset.os));
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{
+ if(!emulator)return;
+ const codes={Escape:27,Tab:9,Enter:13,ArrowUp:0xE048,ArrowDown:0xE050};
+ try{emulator.keyboard_send_scancodes([codes[b.dataset.key]])}catch(e){}
+});
+function native(msg){
+ if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.osdevice){
+   window.webkit.messageHandlers.osdevice.postMessage(msg); return true;
+ }
+ return false;
+}
+$('pickBtn').onclick=()=>{
+ if(!native({type:'pickFile',drive:$('drive').value})) setStatus('File picker works in the iOS app. In a browser, use download link below.');
+};
+$('dlBtn').onclick=()=>{
+ const url=$('dlUrl').value.trim(); if(!url){setStatus('Paste a download link first.');return;}
+ if(!native({type:'download',url:url,drive:$('drive').value})){
+   // Browser fallback: fetch directly (some sites block this with CORS)
+   setStatus('Downloading...');
+   fetch(url).then(r=>r.arrayBuffer()).then(buf=>bootBuffer(url.split('/').pop(),buf,pickDrive(url,buf.byteLength)))
+     .catch(e=>setStatus('Download failed: '+e.message));
+ }
+};
+function pickDrive(name,size){
+ const d=$('drive').value; if(d!=='auto')return d;
+ const n=name.toLowerCase();
+ if(n.endsWith('.iso'))return 'cdrom';
+ if(n.endsWith('.bin'))return 'bzimage';
+ return size<=2880*1024?'fda':'hda';
+}
+window.beginImport=(name,drive,size)=>{importParts=[];importName=name;importDrive=drive;setStatus('Installing '+name+' ('+Math.round(size/1024)+' KB)...');};
+window.importChunk=b64=>{
+ const bin=atob(b64),arr=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+ importParts.push(arr);
+};
+window.finishImport=()=>{
+ const total=importParts.reduce((a,p)=>a+p.length,0),out=new Uint8Array(total);let o=0;
+ for(const p of importParts){out.set(p,o);o+=p.length;}
+ const drive=importDrive==='auto'?pickDrive(importName,total):importDrive;
+ bootBuffer(importName,out.buffer,drive);
+};
+</script></body></html>

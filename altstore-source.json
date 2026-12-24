@@ -1,0 +1,14 @@
+{
+  "name": "OS Device",
+  "identifier": "com.christopher.osdevice.source",
+  "apps": [
+    {
+      "name": "OS Device",
+      "bundleIdentifier": "com.christopher.osdevice",
+      "developerName": "Christopher",
+      "version": "1.0",
+      "downloadURL": "https://github.com/alien-servant/os-device-ios/releases/latest/download/OSDevice-unsigned.ipa",
+      "localizedDescription": "Boot 5 small OS systems, import/download your own OS files."
+    }
+  ]
+}

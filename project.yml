@@ -1,0 +1,23 @@
+name: OSDevice
+options:
+  bundleIdPrefix: com.christopher
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  OSDevice:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: OSDevice
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.christopher.osdevice
+        PRODUCT_NAME: OSDevice
+        INFOPLIST_FILE: OSDevice/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        ENABLE_BITCODE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
