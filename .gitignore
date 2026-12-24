@@ -1,0 +1,8 @@
+build/
+Payload/
+*.ipa
+OSDevice.xcodeproj/
+OSDevice/www/libv86.js
+OSDevice/www/v86.wasm
+OSDevice/www/seabios.bin
+OSDevice/www/vgabios.bin
