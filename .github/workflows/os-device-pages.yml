@@ -3,19 +3,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['telegram/**']
+    paths: ['telegram/**', '.github/workflows/os-device-pages.yml']
 permissions:
   contents: read
   pages: write
   id-token: write
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: bash telegram/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: telegram
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: telegram
+          path: telegram/dist
       - uses: actions/deploy-pages@v4
