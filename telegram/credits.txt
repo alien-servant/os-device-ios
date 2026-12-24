@@ -1,0 +1,4 @@
+v86 0.5.494 BSD-2-Clause (LICENSE.txt) https://github.com/copy/v86
+SeaBIOS firmware https://github.com/coreboot/seabios via https://github.com/copy/v86/tree/master/bios
+Linux demo https://copy.sh/v86/images/linux.iso from https://github.com/copy/v86 (see tools/docker)
+Telegram Web App SDK https://telegram.org/js/telegram-web-app.js
