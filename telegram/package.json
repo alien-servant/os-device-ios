@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"build":"python3 build.py"},"dependencies":{"@micropython/micropython-webassembly-pyscript":"1.29.0-6","fengari":"0.1.5","esbuild":"0.28.2","quickjs-emscripten":"0.32.0","typescript":"5.6.3","coffeescript":"2.7.1","sql.js":"1.17.0","@live-codes/clang-wasm":"0.3.0","wabt":"1.0.39","v86":"0.5.494"}}
